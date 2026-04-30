@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Expense Tracker Pro</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); min-height: 100vh; padding: 20px; color: #333; }
+        .container { max-width: 1200px; margin: 0 auto; background: white; border-radius: 20px; box-shadow: 0 20px 40px rgba(0,0,0,0.1); overflow: hidden; }
+        header { background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); color: white; padding: 30px; text-align: center; }
+        header h1 { font-size: 2.5em; margin-bottom: 10px; }
+        .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 30px; border-bottom: 1px solid #eee; }
+        .form-group { display: flex; flex-direction: column; }
+        label { margin-bottom: 5px; font-weight: bold; color: #555; }
+        input, select, button { padding: 12px; border: 2px solid #ddd; border-radius: 10px; font-size: 16px; transition: all 0.3s; }
+        input:focus, select:focus { outline: none; border-color: #4facfe; box-shadow: 0 0 10px rgba(79, 172, 254, 0.3); }
+        button { background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); color: white; border: none; cursor: pointer; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; }
+        button:hover { transform: translateY(-2px); box-shadow: 0 10px 20px rgba(79, 172, 254, 0.3); }
+        button.danger { background: linear-gradient(135deg, #ff6b6b 0%, #ee5a52 100%); }
+        .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; padding: 20px 30px; background: #f8f9fa; }
+        .stat-card { text-align: center; padding: 20px; background: white; border-radius: 15px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        .stat-number { font-size: 2em; font-weight: bold; color: #4facfe; }
+        table { width: 100%; border-collapse: collapse; margin: 20px 30px; }
+        th, td { padding: 15px; text-align: left; border-bottom: 1px solid #eee; }
+        th { background: #4facfe; color: white; font-weight: bold; }
+        tr:hover { background: #f8f9fa; }
+        .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; padding: 30px; }
+        canvas { background: white; border-radius: 15px; box-shadow: 0 5px 15px rgba(0,0,0,0.1); }
+        @media (max-width: 768px) { .controls, .charts { grid-template-columns: 1fr; } .container { margin: 10px; } }
+        .dark-mode { background: #2c3e50; color: #ecf0f1; }
+        .dark-mode .container { background: #34495e; }
+        .dark-mode table th { background: #3498db; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>💰 Expense Tracker Pro</h1>
+            <p>Track your expenses with categories, reports, charts & PDF export</p>
+            <button id="toggleDark">🌙 Dark Mode</button>
+        </header>
+
+        <div class="controls">
+            <div class="form-group">
+                <label>Amount (₹)</label>
+                <input type="number" id="amount" min="0" step="0.01" placeholder="0.00">
+            </div>
+            <div class="form-group">
+                <label>Description</label>
+                <input type="text" id="desc" placeholder="What did you spend on?">
+            </div>
+            <div class="form-group">
+                <label>Category</label>
+                <select id="category">
+                    <option value="">Select or type custom...</option>
+                    <option value="Food">🍔 Food</option>
+                    <option value="Transport">🚗 Transport</option>
+                    <option value="Entertainment">🎬 Entertainment</option>
+                    <option value="Shopping">🛒 Shopping</option>
+                    <option value="Bills">📱 Bills</option>
+                    <option value="Other">📝 Other</option>
+                </select>
+                <input type="text" id="customCategory" class="hidden" placeholder="Custom category">
+            </div>
+            <div class="form-group">
+                <label>Date</label>
+                <input type="date" id="date">
+            </div>
+            <button id="addBtn">➕ Add Expense</button>
+            <button id="clearBtn">🗑️ Clear Form</button>
+        </div>
+
+        <div class="stats" id="stats">
+            <!-- Dynamic stats -->
+        </div>
+
+        <div style="padding: 0 30px;">
+            <div style="display: flex; gap: 10px; margin-bottom: 20px;">
+                <select id="monthFilter">
+                    <option value="">All Months</option>
+                </select>
+                <select id="yearFilter">
+                    <option value="">All Years</option>
+                </select>
+                <button id="exportBtn">📄 Export PDF</button>
+                <button id="exportCsvBtn">📊 Export CSV</button>
+            </div>
+        </div>
+
+        <table id="expensesTable">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Description</th>
+                    <th>Category</th>
+                    <th>Amount</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+
+        <div class="charts">
+            <div>
+                <h3 style="text-align: center; margin-bottom: 20px;">Category Breakdown (Pie)</h3>
+                <canvas id="categoryChart"></canvas>
+            </div>
+            <div>
+                <h3 style="text-align: center; margin-bottom: 20px;">Monthly Trends (Bar)</h3>
+                <canvas id="monthlyChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="main.js"></script>
+</body>
+</html>
